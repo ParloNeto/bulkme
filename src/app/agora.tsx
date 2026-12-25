@@ -8,6 +8,7 @@ import type { TreinoAtivo } from '../dominio/tipos';
 import { ajustarDescanso, alternarSerie, formatarTempo, iniciarDescanso, mudarSeries, rodada, seriesFeitas, ultimaVez } from '../dominio/treino';
 import { Botao, Degrade, estilos, Numero, Opcoes, Titulo, Txt, useAgora } from '../ui/base';
 import { EditorSeries } from '../ui/EditorSeries';
+import { MiniaturaQueAbre } from '../ui/ImagemExercicio';
 import { cor } from '../ui/tema';
 
 const PRESETS = [30, 45, 60, 90].map((v) => ({ v, texto: `${v} s` }));
@@ -87,11 +88,16 @@ function Execucao({ ativo }: { ativo: TreinoAtivo }) {
         <Txt tam={15} c={cor.apoio}>
           Exercício {i + 1} de {ativo.itens.length}
         </Txt>
-        <Titulo tam={29}>{item.nome}</Titulo>
-        <Txt c={cor.apoio}>
-          {item.grupo}
-          {item.meta ? `, meta de ${item.meta}` : ''}
-        </Txt>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+          <View style={{ flex: 1 }}>
+            <Titulo tam={29}>{item.nome}</Titulo>
+            <Txt c={cor.apoio}>
+              {item.grupo}
+              {item.meta ? `, meta de ${item.meta}` : ''}
+            </Txt>
+          </View>
+          <MiniaturaQueAbre key={e.id} exercicio={e} tam={96} />
+        </View>
         {antes && (
           <Txt style={{ marginTop: 6 }}>
             <Txt peso="forte">Última vez: </Txt>

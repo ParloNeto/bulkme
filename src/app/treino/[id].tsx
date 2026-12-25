@@ -1,19 +1,24 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, TextInput, View } from 'react-native';
-import { excluirTreino, lerLoja, mudarAtivo, novoId, salvarTreino, useDados, useLoja } from '../../dados/loja';
+import { excluirTreino, lerLoja, salvarTreino, useDados, useLoja } from '../../dados/loja';
+import { comecarTreino } from '../../dados/planos';
 import { resumirSeries } from '../../dominio/carga';
+import { planoDoTreino, venceu } from '../../dominio/plano';
 import type { ItemTreino, SerieFeita } from '../../dominio/tipos';
-import { iniciarTreino } from '../../dominio/treino';
 import { Botao, BotaoIcone, Campo, Confirmar, estilos, LinkTexto, Opcoes, Tela, Txt, voltar } from '../../ui/base';
 import { EditorSeries } from '../../ui/EditorSeries';
+import { Miniatura } from '../../ui/ImagemExercicio';
+import { nomeDoPlano } from '../../ui/resumoPlano';
 import { cor, fonte } from '../../ui/tema';
+import { useHoje } from '../../ui/useHoje';
 
 const DESCANSOS = [0, 30, 45, 60, 90, 120].map((v) => ({ v, texto: v ? `${v} s` : 'Sem' }));
 
 export default function EditarTreino() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { treinos, exercicio } = useDados();
+  const { treinos, planos, exercicio } = useDados();
+  const hoje = useHoje();
   const ativo = useLoja((e) => e.ativo);
   const [aberto, setAberto] = useState<string | null>(null);
   const [excluindo, setExcluindo] = useState(false);
@@ -27,6 +32,7 @@ export default function EditarTreino() {
       </Tela>
     );
 
+  const plano = planos.find((p) => p.id === planoDoTreino(treino));
   const itens = treino.itens;
   const mudarItens = (novos: ItemTreino[]) => salvarTreino({ ...treino, itens: novos });
   const mudar = (item: ItemTreino, p: Partial<ItemTreino>) => mudarItens(itens.map((x) => (x.id === item.id ? { ...x, ...p } : x)));
@@ -36,7 +42,7 @@ export default function EditarTreino() {
     mudarItens(novos);
   };
   const iniciar = () => {
-    if (!lerLoja().ativo) mudarAtivo(iniciarTreino(novoId(), treino, exercicio, Date.now()));
+    comecarTreino(treino);
     router.push(lerLoja().ativo?.fim ? '/resumo' : '/agora');
   };
 
@@ -47,9 +53,21 @@ export default function EditarTreino() {
         accessibilityLabel="Nome do treino"
         value={treino.nome}
         onChangeText={(nome) => salvarTreino({ ...treino, nome })}
-        selectTextOnFocus={treino.nome === 'Novo treino'}
-        style={{ fontFamily: fonte.titulo, fontSize: 32, color: cor.creme, borderBottomWidth: 1, borderBottomColor: cor.linha, paddingVertical: 6, marginBottom: 16 }}
+        selectTextOnFocus={/^(Novo treino|Treino [A-Z])$/.test(treino.nome)}
+        style={{ fontFamily: fonte.titulo, fontSize: 32, color: cor.creme, borderBottomWidth: 1, borderBottomColor: cor.linha, paddingVertical: 6, marginBottom: 12 }}
       />
+      {plano && (
+        <LinkTexto
+          texto={`Plano: ${nomeDoPlano(plano)}`}
+          c={cor.apoio}
+          onPress={() => router.push({ pathname: '/plano/[id]', params: { id: plano.id } })}
+        />
+      )}
+      {plano && venceu(plano, hoje) && (
+        <View style={[estilos.cartao, { borderWidth: 1, borderColor: cor.laranja, marginBottom: 12 }]}>
+          <Txt>O período planejado deste treino terminou. Você ainda pode fazê-lo quando quiser.</Txt>
+        </View>
+      )}
       {!itens.length && <Txt c={cor.apoio}>Escolha os exercícios deste treino.</Txt>}
       {itens.map((item, i) => {
         const e = exercicio(item.exercicioId);
@@ -58,18 +76,21 @@ export default function EditarTreino() {
         return (
           <View key={item.id} style={[estilos.linha, { paddingVertical: 10 }]}>
             <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-              <Pressable accessibilityRole="button" accessibilityState={{ expanded: on }} onPress={() => setAberto(on ? null : item.id)} style={{ flex: 1, minHeight: 44, justifyContent: 'center' }}>
-                <Txt peso="forte" tam={17}>
-                  {e.nome}
-                </Txt>
-                <Txt tam={15} c={cor.apoio}>
-                  {resumirSeries(item.series, e, e.unidade)}
-                </Txt>
-                {item.combinado && temProximo && (
-                  <Txt tam={15} peso="forte" c={cor.laranja}>
-                    Combinado com o próximo
+              <Pressable accessibilityRole="button" accessibilityState={{ expanded: on }} onPress={() => setAberto(on ? null : item.id)} style={{ flex: 1, minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+                <Miniatura exercicio={e} />
+                <View style={{ flex: 1 }}>
+                  <Txt peso="forte" tam={17}>
+                    {e.nome}
                   </Txt>
-                )}
+                  <Txt tam={15} c={cor.apoio}>
+                    {resumirSeries(item.series, e, e.unidade)}
+                  </Txt>
+                  {item.combinado && temProximo && (
+                    <Txt tam={15} peso="forte" c={cor.laranja}>
+                      Combinado com o próximo
+                    </Txt>
+                  )}
+                </View>
               </Pressable>
               <BotaoIcone nome="subir" rotulo={`Subir ${e.nome}`} desligado={i === 0} onPress={() => mover(i, -1)} />
               <BotaoIcone nome="descer" rotulo={`Descer ${e.nome}`} desligado={!temProximo} onPress={() => mover(i, 1)} />
@@ -102,13 +123,13 @@ export default function EditarTreino() {
       <Confirmar
         aberto={excluindo}
         titulo="Excluir treino?"
-        texto={`${treino.nome} sai da sua lista. Os treinos já feitos continuam na evolução.`}
+        texto={`${treino.nome} sai do plano. Os treinos já feitos continuam na evolução.`}
         acao="Excluir"
         onNao={() => setExcluindo(false)}
         onSim={() => {
           setExcluindo(false);
           excluirTreino(treino);
-          router.replace('/');
+          voltar('/');
         }}
       />
     </Tela>

@@ -112,6 +112,8 @@ const DESENHOS = {
   descer: 'M4 8l6 6 6-6',
   remover: 'M5 5l10 10M15 5L5 15',
   feito: 'M4 11l4 4 8-9',
+  alerta: 'M10 3L18 16.5H2ZM10 8v4M10 13.6v1.2',
+  halter: 'M2 8v4M5 5v10M15 5v10M18 8v4M5 10h10',
 } as const;
 
 export function Icone({ nome, c = cor.apoio, tam = 20 }: { nome: keyof typeof DESENHOS; c?: string; tam?: number }) {
@@ -202,7 +204,7 @@ export function useAgora(ligado: boolean, intervalo = 250) {
 }
 
 const ABAS: { texto: string; href: Href; de: string[] }[] = [
-  { texto: 'Treinos', href: '/', de: ['/', '/treino'] },
+  { texto: 'Treinos', href: '/', de: ['/', '/treino', '/plano', '/planos'] },
   { texto: 'Evolução', href: '/evolucao', de: ['/evolucao'] },
   { texto: 'Exercícios', href: '/exercicios', de: ['/exercicios', '/exercicio'] },
 ];

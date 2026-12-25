@@ -13,3 +13,8 @@ export function dataCurta(ms: number, agora = Date.now()): string {
   const ano = d.getFullYear() === hoje.getFullYear() ? '' : `/${d.getFullYear()}`;
   return `${SEMANA[d.getDay()]}, ${p(d.getDate())}/${p(d.getMonth() + 1)}${ano}`;
 }
+
+const hora = (ms: number) => `${p(new Date(ms).getHours())}:${p(new Date(ms).getMinutes())}`;
+
+/** "das 18:02 às 19:10" */
+export const horarioDe = (s: { inicio: number; fim: number }) => `das ${hora(s.inicio)} às ${hora(s.fim)}`;

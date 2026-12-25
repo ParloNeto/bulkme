@@ -1,5 +1,5 @@
 /** Tudo que sincroniza é um registro. Vence a versão com `atualizadoEm` maior. */
-export type TipoRegistro = 'treino' | 'sessao' | 'exercicio';
+export type TipoRegistro = 'plano' | 'treino' | 'sessao' | 'exercicio';
 
 export type Registro = {
   tipo: TipoRegistro;

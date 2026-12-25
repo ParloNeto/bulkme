@@ -2,7 +2,9 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { randomUUID } from 'expo-crypto';
 import { useMemo, useSyncExternalStore } from 'react';
 import { CATALOGO } from '../dominio/catalogo';
-import type { Exercicio, Sessao, Treino, TreinoAtivo } from '../dominio/tipos';
+import { completarPlanos, planoAtivo, treinosDoPlano } from '../dominio/plano';
+import type { Exercicio, Plano, Sessao, Treino, TreinoAtivo } from '../dominio/tipos';
+import { sincronizarFotos } from './fotos';
 import { chaveDe, mesclar, proximaMarca, type Registro, type Registros, type TipoRegistro } from './registros';
 import { sincronizar } from './sincronizar';
 import { nuvem, supabase } from './supabase';
@@ -194,6 +196,8 @@ export async function sincronizarAgora() {
       },
       nuvem,
     );
+    // Uma foto que não subiu tenta de novo na próxima vez e não segura treinos e cargas.
+    if (mesmoUsuario()) await sincronizarFotos(u.id).catch((e) => console.warn('Fotos adiadas', e));
     if (mesmoUsuario()) mudar({ nuvem: 'sincronizado' });
   } catch (e) {
     console.warn('Sincronização adiada', e);
@@ -235,8 +239,22 @@ export const salvarTreino = (t: Treino) => salvarVarios([{ tipo: 'treino', id: t
 export const excluirTreino = (t: Treino) => salvarVarios([{ tipo: 'treino', id: t.id, dados: t, excluido: true }]);
 export const salvarExercicio = (e: Exercicio) => salvarVarios([{ tipo: 'exercicio', id: e.id, dados: e }]);
 
-export const salvarFicha = (treinos: Treino[], exercicios: Exercicio[]) =>
+export const salvarPlano = (p: Plano) => salvarVarios([{ tipo: 'plano', id: p.id, dados: p }]);
+
+/** O anterior não muda: deixa de ser o ativo só porque este foi ativado depois. */
+export const ativarPlano = (p: Plano) => salvarPlano({ ...p, ativadoEm: Math.max(Date.now(), ...planosDe(estado.registros).map((x) => (x.ativadoEm ?? 0) + 1)) });
+
+/** Tira da lista o plano e os treinos dele. As execuções continuam na evolução. */
+export const excluirPlano = (p: Plano) =>
   salvarVarios([
+    { tipo: 'plano', id: p.id, dados: p, excluido: true },
+    ...treinosDoPlano(treinosDe(estado.registros), p.id).map((t) => ({ tipo: 'treino' as const, id: t.id, dados: t, excluido: true })),
+  ]);
+
+/** Grava de uma vez o plano com seus treinos e os exercícios que mudaram. */
+export const salvarPlanoCompleto = (plano: Plano, treinos: Treino[], exercicios: Exercicio[] = []) =>
+  salvarVarios([
+    { tipo: 'plano', id: plano.id, dados: plano },
     ...exercicios.map((e) => ({ tipo: 'exercicio' as const, id: e.id, dados: e })),
     ...treinos.map((t) => ({ tipo: 'treino' as const, id: t.id, dados: t })),
   ]);
@@ -268,27 +286,45 @@ const listar = <T,>(registros: Registros, tipo: TipoRegistro) =>
 export const treinosDe = (r: Registros) => listar<Treino>(r, 'treino').sort((a, b) => a.ordem - b.ordem);
 export const sessoesDe = (r: Registros) => listar<Sessao>(r, 'sessao').sort((a, b) => b.fim - a.fim);
 
+export const planosDe = (r: Registros) =>
+  completarPlanos(listar<Plano>(r, 'plano'), treinosDe(r)).sort((a, b) => (b.ativadoEm ?? Infinity) - (a.ativadoEm ?? Infinity));
+
 /** Catálogo com as mudanças da pessoa por cima, mais os exercícios que ela criou. */
 export function exerciciosDe(r: Registros): Map<string, Exercicio> {
   return new Map([...CATALOGO, ...listar<Exercicio>(r, 'exercicio')].map((e) => [e.id, e]));
 }
 
+export function lerDados(registros: Registros) {
+  const exercicios = exerciciosDe(registros);
+  const exercicio = (id: string): Exercicio =>
+    exercicios.get(id) ?? {
+      id,
+      nome: 'Exercício removido',
+      grupo: 'Outros',
+      tipo: '',
+      unidade: 'reps',
+      porLado: false,
+      barraKg: 0,
+      ajustes: [],
+      descricao: '',
+    };
+  const treinos = treinosDe(registros);
+  const planos = planosDe(registros);
+  const plano = planoAtivo(planos);
+  return {
+    planos,
+    /** O plano ativo. */
+    plano,
+    /** Treinos de todos os planos. Os do plano ativo estão em `treinosAtivos`. */
+    treinos,
+    treinosAtivos: plano ? treinosDoPlano(treinos, plano.id) : [],
+    sessoes: sessoesDe(registros),
+    exercicios,
+    exercicio,
+  };
+}
+
 export function useDados() {
   const registros = useLoja((e) => e.registros);
-  return useMemo(() => {
-    const exercicios = exerciciosDe(registros);
-    const exercicio = (id: string): Exercicio =>
-      exercicios.get(id) ?? {
-        id,
-        nome: 'Exercício removido',
-        grupo: 'Outros',
-        tipo: '',
-        unidade: 'reps',
-        porLado: false,
-        barraKg: 0,
-        ajustes: [],
-        descricao: '',
-      };
-    return { treinos: treinosDe(registros), sessoes: sessoesDe(registros), exercicios, exercicio };
-  }, [registros]);
+  return useMemo(() => lerDados(registros), [registros]);
 }

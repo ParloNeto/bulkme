@@ -28,6 +28,7 @@
     "plugins": [
       ["expo-router", { "asyncRoutes": false }],
       "expo-font",
+      ["expo-image-picker", { "cameraPermission": false, "microphonePermission": false }],
       [
         "expo-splash-screen",
         {
