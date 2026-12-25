@@ -1,4 +1,5 @@
 import { cargaMaxima, cargaTotal, volume } from './carga';
+import { diaDe } from './dias';
 import type { Exercicio, ItemSessao, Serie, SerieFeita, Sessao, Treino, TreinoAtivo } from './tipos';
 
 export function iniciarTreino(
@@ -6,9 +7,12 @@ export function iniciarTreino(
   treino: Treino,
   exercicio: (id: string) => Exercicio,
   agora: number,
+  origem: Pick<Sessao, 'planoId' | 'planoNome' | 'divisao'> = {},
 ): TreinoAtivo {
   return {
+    ...origem,
     id,
+    dia: diaDe(agora),
     treinoId: treino.id,
     treinoNome: treino.nome,
     inicio: agora,

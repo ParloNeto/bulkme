@@ -1,6 +1,6 @@
 # BulkMe
 
-App de gestão de treinos de musculação para Android e navegador: monta os treinos, registra carga e repetições de cada série, guarda os ajustes de cada aparelho e sincroniza tudo entre o celular e o computador. Funciona sem internet e envia o que faltou quando a conexão volta.
+App de gestão de treinos de musculação para Android e navegador: organiza os treinos em planos com objetivo e período, mostra a semana em um calendário, registra carga e repetições de cada série, guarda os ajustes de cada aparelho e sincroniza tudo entre o celular e o computador. Funciona sem internet e envia o que faltou quando a conexão volta.
 
 ## Rodar
 
@@ -28,4 +28,8 @@ Cada envio também publica o app em https://parloneto.github.io/bulkme (fluxo **
 
 A carga fica guardada como foi digitada. O exercício diz se ela vale para cada lado e se há barra, e o app calcula o total.
 
-Cada treino, sessão e exercício é um registro com a hora da última mudança; quando dois aparelhos mexem no mesmo, vale o mais recente. O banco só deixa cada conta ler e gravar os próprios registros. A chave em `.env` é a pública do Supabase, feita para ir dentro do app.
+O **plano** ativo é o último ativado, então ativar um novo nunca altera o anterior. Cada treino é uma divisão (A, B, C…) e aponta para o seu plano; os de antes dos planos ficam no plano `inicial`. A sessão copia o nome do plano, a divisão e o dia em que começou. Períodos e calendário usam dias sem hora (`src/dominio/dias.ts`), para não depender de fuso.
+
+As **ilustrações** vêm dentro do app e funcionam sem internet. São adaptadas de Workout Guide e Everkinetic, sob CC BY-SA 4.0 (veja `assets/exercicios/CREDITOS.md`). A foto que a pessoa envia tem prioridade: é reduzida no aparelho e guardada na pasta fechada `fotos` do Supabase.
+
+Cada plano, treino, sessão e exercício é um registro com a hora da última mudança; quando dois aparelhos mexem no mesmo, vale o mais recente. O banco só deixa cada conta ler e gravar os próprios registros. A chave em `.env` é a pública do Supabase, feita para ir dentro do app.

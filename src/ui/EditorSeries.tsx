@@ -7,7 +7,8 @@ import { cor, fonte } from './tema';
 
 type NumeroProps = { valor: number; passo: number; rotulo: string; decimal?: boolean; onMudar: (n: number) => void };
 
-function CampoNumero({ valor, passo, rotulo, decimal, onMudar }: NumeroProps) {
+/** Número com botões de menos e mais. */
+export function CampoNumero({ valor, passo, rotulo, decimal, onMudar }: NumeroProps) {
   // Guarda o texto digitado, para "22," não virar "22" no meio da digitação.
   const [texto, setTexto] = useState(formatarNumero(valor));
   useEffect(() => {

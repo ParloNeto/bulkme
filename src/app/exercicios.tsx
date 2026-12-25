@@ -6,11 +6,12 @@ import { GRUPOS } from '../dominio/catalogo';
 import { normalizar } from '../dominio/ficha';
 import type { Exercicio, ItemTreino } from '../dominio/tipos';
 import { Campo, estilos, LinkTexto, Tela, Titulo, Txt, voltar } from '../ui/base';
+import { Miniatura } from '../ui/ImagemExercicio';
 import { cor } from '../ui/tema';
 
 export default function Exercicios() {
   const { treino: treinoId } = useLocalSearchParams<{ treino?: string }>();
-  const { treinos, exercicios } = useDados();
+  const { treinos, treinosAtivos, exercicios } = useDados();
   const [busca, setBusca] = useState('');
   const treino = treinos.find((t) => t.id === treinoId);
 
@@ -25,8 +26,8 @@ export default function Exercicios() {
     if (!treino) return;
     const tem = treino.itens.some((i) => i.exercicioId === e.id);
     if (tem) return salvarTreino({ ...treino, itens: treino.itens.filter((i) => i.exercicioId !== e.id) });
-    // Aproveita as cargas de outro treino que já use o exercício.
-    const outro = treinos.flatMap((t) => t.itens).find((i) => i.exercicioId === e.id);
+    // Aproveita as cargas de outro treino que já use o exercício, de preferência do plano ativo.
+    const outro = [...treinosAtivos, ...treinos].flatMap((t) => t.itens).find((i) => i.exercicioId === e.id);
     const reps = e.unidade === 'segundos' ? 30 : 10;
     const item: ItemTreino = {
       id: novoId(),
@@ -69,6 +70,7 @@ export default function Exercicios() {
                 onPress={() => (treino ? alternar(e) : router.push({ pathname: '/exercicio/[id]', params: { id: e.id } }))}
                 style={[estilos.linha, { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 56, paddingVertical: 6 }]}
               >
+                <Miniatura exercicio={e} tam={48} />
                 <View style={{ flex: 1 }}>
                   <Txt peso="medio">{e.nome}</Txt>
                   <Txt tam={14} c={cor.apoio}>

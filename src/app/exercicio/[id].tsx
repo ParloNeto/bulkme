@@ -1,12 +1,15 @@
 import { router, useLocalSearchParams } from 'expo-router';
+import { useState } from 'react';
 import { View } from 'react-native';
-import { lerLoja, mudarAtivo, salvarExercicio, useDados } from '../../dados/loja';
+import { escolherFoto, tirarFotoDoExercicio } from '../../dados/fotoDoExercicio';
+import { exerciciosDe, lerLoja, mudarAtivo, salvarExercicio, useDados } from '../../dados/loja';
 import { explicarTotal, formatarNumero, lerNumero, resumirSeries } from '../../dominio/carga';
 import { CATALOGO, GRUPOS, TIPOS } from '../../dominio/catalogo';
 import type { Exercicio } from '../../dominio/tipos';
 import { seriesFeitas } from '../../dominio/treino';
 import { Botao, BotaoIcone, Campo, estilos, LinkTexto, Opcoes, Tela, Titulo, Txt, voltar } from '../../ui/base';
 import { dataCurta } from '../../ui/datas';
+import { ImagemGrande } from '../../ui/ImagemExercicio';
 import { cor } from '../../ui/tema';
 
 const SUGESTOES = ['Altura do banco', 'Encosto', 'Apoio dos pés', 'Altura da polia'];
@@ -15,6 +18,8 @@ const DO_CATALOGO = new Set(CATALOGO.map((e) => e.id));
 export default function EditarExercicio() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { exercicios, sessoes } = useDados();
+  const [enviando, setEnviando] = useState(false);
+  const [erroFoto, setErroFoto] = useState('');
   const e = exercicios.get(id);
   if (!e)
     return (
@@ -35,6 +40,18 @@ export default function EditarExercicio() {
       }));
   };
   const mudarAjuste = (i: number, p: { nome?: string; valor?: string }) => mudar({ ajustes: e.ajustes.map((a, k) => (k === i ? { ...a, ...p } : a)) });
+  const trocarFoto = async () => {
+    setErroFoto('');
+    setEnviando(true);
+    try {
+      await escolherFoto(e.id, () => exerciciosDe(lerLoja().registros).get(e.id));
+    } catch (erro) {
+      console.warn('Foto não salva', erro);
+      setErroFoto('Não consegui usar essa imagem. Tente outra.');
+    } finally {
+      setEnviando(false);
+    }
+  };
   const feitos = sessoes
     .map((s) => ({ s, item: s.itens.find((i) => i.exercicioId === e.id && i.series.some((x) => x.feita)) }))
     .filter((x) => x.item)
@@ -48,6 +65,18 @@ export default function EditarExercicio() {
         {e.grupo}, {e.tipo.toLowerCase()}
       </Txt>
       <View style={{ gap: 24, marginTop: 20 }}>
+        <View style={{ gap: 4 }}>
+          <ImagemGrande exercicio={e} />
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 24 }}>
+            <LinkTexto texto={enviando ? 'Preparando a foto…' : e.fotoId ? 'Trocar foto' : 'Usar minha foto'} onPress={() => !enviando && void trocarFoto()} />
+            {e.fotoId && <LinkTexto texto="Remover foto" c={cor.apoio} onPress={() => void tirarFotoDoExercicio(e)} />}
+          </View>
+          {!!erroFoto && (
+            <Txt accessibilityLiveRegion="polite" c={cor.sol}>
+              {erroFoto}
+            </Txt>
+          )}
+        </View>
         <View style={{ gap: 8 }}>
           <Txt peso="forte" tam={18}>
             Ajustes do aparelho
