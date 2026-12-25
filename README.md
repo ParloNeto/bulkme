@@ -15,6 +15,10 @@ npm run tipos
 
 Cada envio ao GitHub roda os testes e gera o `bulkme.apk` (fluxo **Android**, na aba Actions, em Artifacts). Ele usa a chave de assinatura padrão do modelo do Expo, que é pública: serve para instalar direto no celular, mas a Play Store exige uma chave própria.
 
+## Versão de computador
+
+Cada envio também publica o app em https://parloneto.github.io/bulkme (fluxo **Web**). Precisa estar ligado em Settings, Pages, Source: GitHub Actions.
+
 ## Como está organizado
 
 - `src/dominio`: regras sem tela nem rede (cargas, séries, descanso, leitura da ficha)
