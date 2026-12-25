@@ -39,7 +39,6 @@ jobs:
         with:
           distribution: temurin
           java-version: 17
-          cache: gradle
       - run: npm ci
       - run: npx expo prebuild -p android --no-install
       # Só arm64: é o que os celulares Android atuais usam, e o arquivo fica bem menor.
