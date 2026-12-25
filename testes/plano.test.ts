@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { CATALOGO } from '../src/dominio/catalogo';
 import { diaDe, diasEntre, indiceNaSemana, lerDia, mascararDia, msAteAmanha, semanaDe, somarDias } from '../src/dominio/dias';
 import { ilustracaoDe } from '../src/dominio/ilustracao';
-import { calendarioDaSemana, completarPlanos, copiarTreinos, duracaoEmSemanas, fimPorSemanas, novasDivisoes, pendenciasDoPlano, planoAtivo, planoDaSessao, PLANO_INICIAL, semanaDoPlano, semanaPlanejada, sugerirTreino, treinosDoPlano, venceu } from '../src/dominio/plano';
+import { calendarioDaSemana, completarPlanos, copiarTreinos, duracaoEmSemanas, fimPorSemanas, novasDivisoes, pendenciasDoPlano, planoAtivo, planoDaSessao, PLANO_INICIAL, semanaDoPlano, treinosDoPlano, venceu } from '../src/dominio/plano';
 import type { Plano, Sessao, Treino } from '../src/dominio/tipos';
 import { iniciarTreino } from '../src/dominio/treino';
 
@@ -16,12 +16,12 @@ const comItem = (t: Treino): Treino => ({ ...t, itens: [{ id: id(), exercicioId:
 const treinos = novasDivisoes('p', 0, 3, id).map(comItem);
 const [a, b, c] = treinos;
 // 21/12/2026 é uma segunda-feira.
-const plano: Plano = { id: 'p', nome: 'Ciclo', objetivo: 'hipertrofia', inicio: '2026-12-21', fim: fimPorSemanas('2026-12-21', 3), semana: null, ativadoEm: 1 };
+const plano: Plano = { id: 'p', nome: 'Ciclo', objetivo: 'hipertrofia', inicio: '2026-12-21', fim: fimPorSemanas('2026-12-21', 3), ativadoEm: 1 };
 const feita = (dia: string, treino = a, hora = 18): Sessao => {
   const inicio = new Date(`${dia}T${String(hora).padStart(2, '0')}:00:00`).getTime();
   return { id: id(), treinoId: treino.id, treinoNome: treino.nome, planoId: 'p', dia, inicio, fim: inicio + 3_600_000, itens: [] };
 };
-const estados = (sessoes: Sessao[], hoje: string, p: Plano | null = plano) => calendarioDaSemana(p, treinos, sessoes, hoje).map((d) => d.estado);
+const estados = (sessoes: Sessao[], hoje: string) => calendarioDaSemana(sessoes, hoje).map((d) => d.estado);
 
 describe('dias', () => {
   it('usa o fuso do aparelho para saber o dia', () => {
@@ -84,35 +84,23 @@ describe('calendário', () => {
   it('segue o exemplo: segunda feita, terça com alerta, resto neutro', () => {
     expect(estados([feita('2026-12-21')], '2026-12-22')).toEqual(['concluido', 'pendente', 'neutro', 'neutro', 'neutro', 'neutro', 'neutro']);
   });
-  it('na quarta, a terça sem treino vira não feita', () => {
-    expect(estados([feita('2026-12-21')], '2026-12-23').slice(0, 4)).toEqual(['concluido', 'perdido', 'pendente', 'neutro']);
+  it('quando o dia passa sem treino, o alerta dá lugar a outro sinal', () => {
+    expect(estados([feita('2026-12-21')], '2026-12-23').slice(0, 4)).toEqual(['concluido', 'sem-treino', 'pendente', 'neutro']);
   });
-  it('guarda os dois treinos do mesmo dia e aceita treino em dia livre', () => {
-    const dias = calendarioDaSemana(plano, treinos, [feita('2026-12-21', b, 20), feita('2026-12-21', a, 7), feita('2026-12-26')], '2026-12-27');
+  it('as divisões se repetem e não têm dia fixo: qualquer uma conclui o dia', () => {
+    const s = [feita('2026-12-21', c), feita('2026-12-22', a), feita('2026-12-23', a), feita('2026-12-24', b), feita('2026-12-26', c)];
+    expect(estados(s, '2026-12-26')).toEqual(['concluido', 'concluido', 'concluido', 'concluido', 'sem-treino', 'concluido', 'neutro']);
+  });
+  it('guarda os dois treinos do mesmo dia', () => {
+    const dias = calendarioDaSemana([feita('2026-12-21', b, 20), feita('2026-12-21', a, 7)], '2026-12-21');
     expect(dias[0].sessoes.map((s) => s.treinoNome)).toEqual(['Treino A', 'Treino B']);
-    expect(dias.map((d) => d.estado)).toEqual(['concluido', 'perdido', 'perdido', 'neutro', 'neutro', 'concluido', 'neutro']);
   });
-  it('não cobra antes do início, da ativação nem depois do término', () => {
-    expect(estados([], '2026-12-23', { ...plano, inicio: '2026-12-22' }).slice(0, 3)).toEqual(['neutro', 'perdido', 'pendente']);
-    expect(estados([], '2026-12-23', { ...plano, ativadoEm: new Date('2026-12-23T10:00:00').getTime() }).slice(0, 3)).toEqual(['neutro', 'neutro', 'pendente']);
-    expect(estados([], '2027-01-12')).toEqual(Array(7).fill('neutro'));
-    expect(estados([feita('2027-01-11')], '2027-01-12')[0]).toBe('concluido');
-    expect(estados([], '2026-12-22', { ...plano, inicio: null, fim: null, ativadoEm: 0 }).slice(0, 2)).toEqual(['neutro', 'pendente']);
-  });
-  it('respeita os dias escolhidos e ignora treino que saiu do plano', () => {
-    const semana = [null, c.id, 'saiu', null, null, null, a.id];
-    expect(semanaPlanejada({ ...plano, semana }, treinos)).toEqual([null, c, null, null, null, null, a]);
+  it('sinaliza todo dia sem treino, inclusive no fim de semana', () => {
+    expect(estados([], '2026-12-27')).toEqual([...Array(6).fill('sem-treino'), 'pendente']);
   });
   it('treino depois da meia-noite conta no dia em que começou, mesmo em outro fuso', () => {
     const ativo = iniciarTreino('s', a, (x) => CATALOGO.find((e) => e.id === x)!, Date.parse('2026-12-22T02:50:00Z'), { planoId: 'p', planoNome: 'Ciclo', divisao: 'A' });
     expect(ativo).toMatchObject({ dia: '2026-12-21', planoId: 'p', divisao: 'A', fim: null });
-  });
-  it('sugere o previsto do dia e, fora dele, o próximo do rodízio', () => {
-    const hoje = (dia: string, s: Sessao[]) => calendarioDaSemana(plano, treinos, s, dia)[indiceNaSemana(dia)];
-    const s = [feita('2026-12-21')];
-    expect(sugerirTreino(hoje('2026-12-23', s), treinos, s)).toEqual({ motivo: 'hoje', treino: c });
-    expect(sugerirTreino(hoje('2026-12-21', s), treinos, s)).toEqual({ motivo: 'feito', treino: b });
-    expect(sugerirTreino(hoje('2026-12-25', s), treinos, s)?.motivo).toBe('livre');
   });
 });
 

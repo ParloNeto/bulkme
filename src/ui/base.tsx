@@ -112,6 +112,7 @@ const DESENHOS = {
   descer: 'M4 8l6 6 6-6',
   remover: 'M5 5l10 10M15 5L5 15',
   feito: 'M4 11l4 4 8-9',
+  traco: 'M5 10h10',
   alerta: 'M10 3L18 16.5H2ZM10 8v4M10 13.6v1.2',
   halter: 'M2 8v4M5 5v10M15 5v10M18 8v4M5 10h10',
 } as const;

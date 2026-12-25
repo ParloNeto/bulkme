@@ -52,8 +52,6 @@ export type Plano = {
   /** Primeiro e último dia do período, inclusive. Nulos enquanto não definidos. */
   inicio: Dia | null;
   fim: Dia | null;
-  /** Id do treino de cada dia, de segunda a domingo. Nulo usa a distribuição padrão. */
-  semana: (string | null)[] | null;
   /** Hora da última ativação. Nulo é rascunho. O maior é o plano ativo. */
   ativadoEm: number | null;
 };

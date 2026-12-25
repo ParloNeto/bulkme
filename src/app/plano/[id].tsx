@@ -3,8 +3,8 @@ import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { ativarPlano, excluirPlano, excluirTreino, novoId, salvarPlano, salvarPlanoCompleto, useDados } from '../../dados/loja';
 import { copiarDivisoes } from '../../dados/planos';
-import { DIAS_DA_SEMANA, formatarDia, lerDia, mascararDia, type Dia } from '../../dominio/dias';
-import { duracaoEmSemanas, fimPorSemanas, letraDaDivisao, MAXIMO_DE_DIVISOES, novasDivisoes, OBJETIVOS, pendenciasDoPlano, planoDaSessao, semanaPlanejada, treinosDoPlano, venceu } from '../../dominio/plano';
+import { formatarDia, lerDia, mascararDia, type Dia } from '../../dominio/dias';
+import { duracaoEmSemanas, fimPorSemanas, letraDaDivisao, MAXIMO_DE_DIVISOES, novasDivisoes, OBJETIVOS, pendenciasDoPlano, planoDaSessao, treinosDoPlano, venceu } from '../../dominio/plano';
 import type { Plano } from '../../dominio/tipos';
 import { Botao, Campo, Confirmar, estilos, LinkTexto, Opcoes, Tela, Titulo, Txt, voltar } from '../../ui/base';
 import { CampoNumero } from '../../ui/EditorSeries';
@@ -43,7 +43,6 @@ export default function EditarPlano() {
   const semanas = duracaoEmSemanas(plano);
   const daLista = OBJETIVOS.some((o) => o.id === plano.objetivo);
   const outro = escrevendo || (!!plano.objetivo && !daLista);
-  const previstos = semanaPlanejada(plano, treinos);
   const vazio = treinos.every((t) => !t.itens.length);
   const copiaveis = planos.filter((p) => p.id !== plano.id && treinosDoPlano(todos, p.id).some((t) => t.itens.length));
 
@@ -65,7 +64,6 @@ export default function EditarPlano() {
     } else if (treinos.slice(n).some((t) => t.itens.length)) setReduzindo(n);
     else reduzir(n);
   };
-  const mudarDia = (i: number, treinoId: string) => mudar({ semana: previstos.map((t, k) => (k === i ? treinoId || null : (t?.id ?? null))) });
   const ativar = () => {
     const falta = novo ? pendenciasDoPlano(plano, treinos) : [];
     setFaltas(falta);
@@ -133,7 +131,7 @@ export default function EditarPlano() {
           <Titulo2>Treinos do plano</Titulo2>
           <Opcoes rotulo="Divisão" valor={treinos.length} opcoes={DIVISOES} onMudar={mudarDivisoes} />
           <Txt c={cor.apoio} style={{ marginBottom: 8 }}>
-            {treinos.length === 1 ? '1 treino diferente.' : `${treinos.length} treinos diferentes.`} Toque em um para dar nome e escolher os exercícios.
+            {treinos.length === 1 ? '1 treino diferente.' : `${treinos.length} treinos diferentes.`} Toque em um para dar nome e escolher os exercícios. Eles não têm dia fixo e podem se repetir na semana.
           </Txt>
           {treinos.map((t, i) => (
             <LinhaTreino key={t.id} treino={t} posicao={i} />
@@ -147,22 +145,6 @@ export default function EditarPlano() {
             </View>
           )}
         </View>
-        {treinos.length > 0 && (
-          <View style={{ gap: 4 }}>
-            <Titulo2>Dias da semana</Titulo2>
-            <Txt c={cor.apoio} style={{ marginBottom: 4 }}>
-              O calendário usa estes dias para avisar o que falta.
-            </Txt>
-            {DIAS_DA_SEMANA.map((dia, i) => (
-              <View key={dia} style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                <Txt style={{ width: 72 }}>{dia}</Txt>
-                <View style={{ flex: 1 }}>
-                  <Opcoes rotulo={dia} valor={previstos[i]?.id ?? ''} opcoes={[{ v: '', texto: 'Livre' }, ...treinos.map((t, k) => ({ v: t.id, texto: letraDaDivisao(k) }))]} onMudar={(v) => mudarDia(i, v)} />
-                </View>
-              </View>
-            ))}
-          </View>
-        )}
         {feitas.length > 0 && (
           <View>
             <Titulo2>Treinos feitos neste plano</Titulo2>

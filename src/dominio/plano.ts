@@ -1,6 +1,5 @@
-import { DIAS_DA_SEMANA, diaDe, diasEntre, indiceNaSemana, semanaDe, somarDias, type Dia } from './dias';
+import { diaDe, diasEntre, semanaDe, somarDias, type Dia } from './dias';
 import type { Plano, Sessao, Treino } from './tipos';
-import { proximoTreino } from './treino';
 
 /** Para acrescentar um objetivo, basta incluir aqui. O id fica gravado nos planos e não deve mudar. */
 export const OBJETIVOS = [
@@ -37,7 +36,7 @@ export function planoDaSessao(s: Sessao, treinos: Treino[]): string {
  */
 export function completarPlanos(planos: Plano[], treinos: Treino[]): Plano[] {
   if (planos.some((x) => x.id === PLANO_INICIAL) || !treinos.some((t) => !t.planoId)) return planos;
-  return [...planos, { id: PLANO_INICIAL, nome: 'Meu plano atual', objetivo: '', inicio: null, fim: null, semana: null, ativadoEm: 0 }];
+  return [...planos, { id: PLANO_INICIAL, nome: 'Meu plano atual', objetivo: '', inicio: null, fim: null, ativadoEm: 0 }];
 }
 
 /** O ativo é o último ativado. Assim nunca há dois, nem quando dois aparelhos mudam sem internet. */
@@ -79,21 +78,6 @@ export function pendenciasDoPlano(plano: Plano, treinos: Treino[]): string[] {
 
 // ---------- divisões ----------
 
-/** Dias de cada divisão quando a pessoa ainda não escolheu. O número é a posição da divisão. */
-const SEMANA_PADRAO: Record<number, (number | null)[]> = {
-  1: [0, null, 0, null, 0, null, null],
-  2: [0, 1, null, 0, 1, null, null],
-  3: [0, 1, 2, null, null, null, null],
-};
-
-/** O treino previsto para cada dia, de segunda a domingo. */
-export function semanaPlanejada(plano: Plano, treinos: Treino[]): (Treino | null)[] {
-  const escolhida = plano.semana;
-  if (escolhida) return DIAS_DA_SEMANA.map((_, i) => treinos.find((t) => t.id === escolhida[i]) ?? null);
-  const padrao = SEMANA_PADRAO[treinos.length] ?? [0, 1, 2, 3, 4, 5, 6];
-  return padrao.map((i) => (i === null ? null : (treinos[i] ?? null)));
-}
-
 export function novasDivisoes(planoId: string, desde: number, quantas: number, novoId: () => string): Treino[] {
   return Array.from({ length: quantas }, (_, i) => ({
     id: novoId(),
@@ -110,35 +94,21 @@ export const copiarTreinos = (treinos: Treino[], planoId: string, novoId: () => 
 
 // ---------- calendário ----------
 
-export type EstadoDoDia = 'concluido' | 'pendente' | 'perdido' | 'neutro';
-export type DiaDaSemana = { dia: Dia; estado: EstadoDoDia; previsto: Treino | null; sessoes: Sessao[] };
+export type EstadoDoDia = 'concluido' | 'pendente' | 'sem-treino' | 'neutro';
+export type DiaDaSemana = { dia: Dia; estado: EstadoDoDia; sessoes: Sessao[] };
 
 /** Sessões gravam o próprio dia; as antigas usam o fuso atual do aparelho. */
 export const diaDaSessao = (s: Pick<Sessao, 'dia' | 'inicio'>): Dia => s.dia ?? diaDe(s.inicio);
 
 /**
- * A semana atual. Só sessões finalizadas chegam aqui, então iniciar um treino não conclui o dia.
- * Qualquer treino finalizado conclui o dia, mesmo que não seja o previsto.
+ * A frequência da semana: se houve treino em cada dia, de qualquer plano. As divisões não têm dia fixo: qualquer uma
+ * conclui o dia e pode se repetir na semana. Só sessões finalizadas chegam aqui, então iniciar
+ * um treino não conclui o dia.
  */
-export function calendarioDaSemana(plano: Plano | null, treinosDoPlanoAtivo: Treino[], sessoes: Sessao[], hoje: Dia): DiaDaSemana[] {
-  const planejada = plano ? semanaPlanejada(plano, treinosDoPlanoAtivo) : [];
-  // Dias de antes de o plano começar ou ser ativado não contam como falta.
-  const ativado = plano?.ativadoEm ? diaDe(plano.ativadoEm) : '';
-  const desde = plano?.inicio && plano.inicio > ativado ? plano.inicio : ativado;
+export function calendarioDaSemana(sessoes: Sessao[], hoje: Dia): DiaDaSemana[] {
   return semanaDe(hoje).map((dia): DiaDaSemana => {
     const feitas = sessoes.filter((s) => diaDaSessao(s) === dia).sort((a, b) => a.inicio - b.inicio);
-    const noPeriodo = !!plano && dia >= desde && !venceu(plano, dia) && (dia >= hoje || desde !== '');
-    const previsto = noPeriodo ? (planejada[indiceNaSemana(dia)] ?? null) : null;
-    const estado = feitas.length ? 'concluido' : !previsto || dia > hoje ? 'neutro' : dia === hoje ? 'pendente' : 'perdido';
-    return { dia, estado, previsto, sessoes: feitas };
+    const estado = feitas.length ? 'concluido' : dia > hoje ? 'neutro' : dia === hoje ? 'pendente' : 'sem-treino';
+    return { dia, estado, sessoes: feitas };
   });
-}
-
-export type Sugestao = { motivo: 'hoje' | 'feito' | 'livre'; treino: Treino };
-
-/** O treino em destaque: o previsto para hoje ou, sem previsão, o próximo do rodízio. */
-export function sugerirTreino(hoje: DiaDaSemana, treinos: Treino[], sessoes: Sessao[]): Sugestao | null {
-  if (hoje.estado === 'pendente' && hoje.previsto?.itens.length) return { motivo: 'hoje', treino: hoje.previsto };
-  const treino = proximoTreino(treinos, sessoes);
-  return treino && { motivo: hoje.estado === 'concluido' ? 'feito' : 'livre', treino };
 }

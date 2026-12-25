@@ -4,8 +4,9 @@ import { Image, View } from 'react-native';
 import { importarFicha } from '../dados/importar';
 import { lerLoja, novoId, salvarTreino, useDados, useLoja } from '../dados/loja';
 import { comecarPlano, comecarTreino } from '../dados/planos';
-import { calendarioDaSemana, novasDivisoes, rascunho, sugerirTreino, venceu, type Sugestao } from '../dominio/plano';
+import { calendarioDaSemana, novasDivisoes, rascunho, venceu } from '../dominio/plano';
 import type { Plano, Treino } from '../dominio/tipos';
+import { proximoTreino } from '../dominio/treino';
 import { Botao, estilos, Horizonte, LinkTexto, nomeBulkme, Tela, Titulo, Txt, useComputador } from '../ui/base';
 import { CalendarioSemana } from '../ui/CalendarioSemana';
 import { dataCurta } from '../ui/datas';
@@ -16,20 +17,15 @@ import { useHoje } from '../ui/useHoje';
 
 const abrirPlano = (id: string) => router.push({ pathname: '/plano/[id]', params: { id } });
 const criarPlano = () => abrirPlano(comecarPlano());
-const CHAMADAS: Record<Sugestao['motivo'], (nome: string) => string> = {
-  hoje: (nome) => `Hoje é ${nome.charAt(0).toLowerCase()}${nome.slice(1)}`,
-  feito: () => 'Treino de hoje concluído',
-  livre: () => 'Sem treino previsto para hoje',
-};
-
 export default function Treinos() {
   const { planos, plano, treinosAtivos: treinos, sessoes } = useDados();
   const ativo = useLoja((e) => e.ativo);
   const computador = useComputador();
   const hoje = useHoje();
   const [aviso, setAviso] = useState('');
-  const semana = calendarioDaSemana(plano, treinos, sessoes, hoje);
-  const sugestao = sugerirTreino(semana.find((d) => d.dia === hoje)!, treinos, sessoes);
+  const semana = calendarioDaSemana(sessoes, hoje);
+  const treinouHoje = semana.some((d) => d.dia === hoje && d.estado === 'concluido');
+  const proximo = proximoTreino(treinos, sessoes);
   const emCriacao = rascunho(planos);
 
   const iniciar = (t: Treino) => {
@@ -71,12 +67,12 @@ export default function Treinos() {
           {!emCriacao && <Botao texto="Criar plano" variante="contorno" onPress={criarPlano} />}
         </View>
       )}
-      {sugestao && (
+      {proximo && (
         <View style={{ gap: 10, marginBottom: 20 }}>
-          <Titulo tam={32}>{CHAMADAS[sugestao.motivo](sugestao.treino.nome)}</Titulo>
+          <Titulo tam={32}>{treinouHoje ? 'Treino de hoje concluído' : `Próximo: ${proximo.nome}`}</Titulo>
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
-            <Txt style={{ flex: 1 }}>{sugestao.motivo === 'hoje' ? contarExercicios(sugestao.treino.itens.length) : `Próximo: ${sugestao.treino.nome}`}</Txt>
-            <Botao texto={ativo ? 'Continuar treino' : 'Iniciar treino'} variante={ativo || sugestao.motivo === 'hoje' ? 'principal' : 'contorno'} onPress={() => iniciar(sugestao.treino)} />
+            <Txt style={{ flex: 1 }}>{treinouHoje ? `Próximo: ${proximo.nome}` : contarExercicios(proximo.itens.length)}</Txt>
+            <Botao texto={ativo ? 'Continuar treino' : 'Iniciar treino'} variante={ativo || !treinouHoje ? 'principal' : 'contorno'} onPress={() => iniciar(proximo)} />
           </View>
         </View>
       )}
@@ -87,7 +83,7 @@ export default function Treinos() {
       )}
       {plano && (
         <>
-          <CalendarioSemana dias={semana} hoje={hoje} treinos={treinos} onAbrir={(t) => router.push({ pathname: '/treino/[id]', params: { id: t.id } })} />
+          <CalendarioSemana dias={semana} hoje={hoje} />
           <View style={{ marginTop: 20, marginBottom: 8 }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
               <Txt peso="forte" tam={20} accessibilityRole="header" style={{ flex: 1 }}>

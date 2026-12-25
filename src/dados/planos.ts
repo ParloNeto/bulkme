@@ -6,7 +6,7 @@ import { excluirTreino, lerDados, lerLoja, mudarAtivo, novoId, salvarPlanoComple
 
 const planoNovo = (nome: string): Plano => {
   const inicio = diaDe(Date.now());
-  return { id: novoId(), nome, objetivo: '', inicio, fim: fimPorSemanas(inicio, 4), semana: null, ativadoEm: null };
+  return { id: novoId(), nome, objetivo: '', inicio, fim: fimPorSemanas(inicio, 4), ativadoEm: null };
 };
 
 /** Abre o rascunho que já existe ou começa outro. Só vira o plano ativo ao ser ativado. */
@@ -29,7 +29,7 @@ export function planoDaFicha(treinos: Treino[], exercicios: Exercicio[]): string
 export function copiarDivisoes(destino: Plano, origem: Plano) {
   const { treinos } = lerDados(lerLoja().registros);
   treinosDoPlano(treinos, destino.id).forEach(excluirTreino);
-  salvarPlanoCompleto({ ...destino, semana: null }, copiarTreinos(treinosDoPlano(treinos, origem.id), destino.id, novoId));
+  salvarPlanoCompleto(destino, copiarTreinos(treinosDoPlano(treinos, origem.id), destino.id, novoId));
 }
 
 /** Começa o treino, se não houver outro em andamento. Serve para qualquer plano, ativo ou não. */
